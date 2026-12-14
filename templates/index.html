@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Steamerizer</title>
+    <link rel="icon" href="{{ url_for('favicon') }}" type="image/x-icon">
+    <style>
+        :root {
+            --bg: #1b2838;
+            --bg-dark: #171a21;
+            --panel: #2a475e;
+            --menu: #3d4450;
+            --menu-hover: #dcdedf;
+            --accent: #66c0f4;
+            --text: #c7d5e0;
+            --muted: #8f98a0;
+            --green-1: #75b022;
+            --green-2: #588a1b;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(ellipse at top, var(--panel) 0%, var(--bg) 45%) fixed, var(--bg);
+            color: var(--text);
+            font-family: "Motiva Sans", Arial, Helvetica, sans-serif;
+        }
+        .icon {
+            width: 18px;
+            height: 18px;
+            flex: none;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        /* ---- Top bar ---- */
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 0.9rem 1.5rem;
+            background: var(--bg-dark);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+        }
+        .brand {
+            position: relative;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            cursor: default;
+            outline: none;
+        }
+        .brand::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            top: calc(100% + 10px);
+            left: 0;
+            padding: 0.4rem 0.65rem;
+            background: linear-gradient(#e3eaef, #c7d5e0);
+            color: #1b2838;
+            border-radius: 3px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+            font-size: 0.8rem;
+            font-weight: 400;
+            letter-spacing: normal;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(-4px);
+            transition: opacity 0.12s ease, transform 0.12s ease;
+        }
+        .brand:hover::after, .brand:focus-visible::after { opacity: 1; transform: none; }
+        .spacer { flex: 1; }
+
+        /* ---- Search ---- */
+        .search {
+            position: relative;
+            flex: 0 1 380px;
+            min-width: 160px;
+        }
+        .search > .icon {
+            position: absolute;
+            top: 50%;
+            left: 10px;
+            width: 16px;
+            height: 16px;
+            transform: translateY(-50%);
+            color: var(--muted);
+            pointer-events: none;
+        }
+        .search input {
+            width: 100%;
+            padding: 0.5rem 2.2rem 0.5rem 2.1rem;
+            border: 1px solid transparent;
+            border-radius: 3px;
+            background: #316282;
+            background: linear-gradient(90deg, rgba(49, 98, 130, 0.9), rgba(49, 98, 130, 0.5));
+            color: #fff;
+            font: inherit;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.15s ease, background 0.15s ease;
+        }
+        .search input::placeholder { color: rgba(199, 213, 224, 0.6); }
+        .search input:focus { border-color: var(--accent); background: #2a475e; }
+        .search input::-webkit-search-cancel-button { display: none; }
+        .search:focus-within > .icon { color: var(--accent); }
+        .search-clear {
+            position: absolute;
+            top: 50%;
+            right: 6px;
+            display: grid;
+            place-items: center;
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            background: none;
+            color: var(--muted);
+            transform: translateY(-50%);
+            cursor: pointer;
+        }
+        .search-clear:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+        .search-clear .icon { width: 14px; height: 14px; }
+        .search kbd {
+            position: absolute;
+            top: 50%;
+            right: 8px;
+            padding: 0 6px;
+            border: 1px solid rgba(199, 213, 224, 0.3);
+            border-radius: 3px;
+            color: var(--muted);
+            font: 0.75rem/1.4 inherit;
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+        .search:focus-within kbd, .search.has-query kbd { display: none; }
+        .tile[hidden] { display: none; }
+        .topbar form { margin: 0; }
+        .bar-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.45rem 0.9rem;
+            border: 0;
+            border-radius: 2px;
+            background: rgba(102, 192, 244, 0.2);
+            color: var(--accent);
+            font: inherit;
+            font-size: 0.85rem;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .bar-btn .icon { width: 16px; height: 16px; }
+        .bar-btn.icon-only { width: 34px; height: 34px; padding: 0; justify-content: center; }
+        .bar-btn:hover:not(:disabled) { background: var(--accent); color: #fff; }
+        .bar-btn:disabled { opacity: 0.6; cursor: default; }
+        .bar-btn:disabled .icon { animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .error {
+            margin: 1rem 1.5rem 0;
+            padding: 0.75rem 1rem;
+            background: rgba(200, 60, 60, 0.2);
+            border-left: 3px solid #c44;
+        }
+        .empty { padding: 3rem 1.5rem; text-align: center; color: var(--muted); }
+
+        /* ---- Grid ---- */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+            gap: 1.25rem;
+            padding: 1.5rem;
+        }
+        .tile {
+            position: relative;
+            aspect-ratio: 460 / 215;
+            border-radius: 3px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.2s ease;
+        }
+        .tile:hover, .tile:focus-within {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--accent);
+        }
+        .tile.menu-open { z-index: 20; }
+        .tile.removing { opacity: 0; transform: scale(0.95); }
+        .art {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            border-radius: 3px;
+            background: var(--panel);
+        }
+        .art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+        .placeholder {
+            display: grid;
+            place-items: center;
+            height: 100%;
+            padding: 1rem;
+            text-align: center;
+            font-size: 1.1rem;
+            background: linear-gradient(135deg, var(--panel), var(--bg-dark));
+        }
+
+        /* ---- Play overlay ---- */
+        .play {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            background: rgba(23, 26, 33, 0.55);
+            opacity: 0;
+            transition: opacity 0.15s ease;
+        }
+        .tile:hover .play, .tile.menu-open .play, .play:focus-within { opacity: 1; }
+        .play-btn {
+            display: grid;
+            place-items: center;
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: linear-gradient(to right, var(--green-1) 5%, var(--green-2) 95%);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+            outline: none;
+            transition: transform 0.15s ease, filter 0.15s ease;
+        }
+        .play-btn:hover, .play-btn:focus-visible { transform: scale(1.08); filter: brightness(1.15); }
+        .play-btn:focus-visible { box-shadow: 0 0 0 3px #fff, 0 2px 10px rgba(0, 0, 0, 0.6); }
+        .play-btn svg { width: 28px; height: 28px; margin-left: 4px; fill: #fff; }
+        .play-name {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 0.5rem 0.75rem;
+            background: linear-gradient(transparent, rgba(23, 26, 33, 0.9));
+            color: #fff;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* ---- Three-dot menu ---- */
+        .menu-toggle {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            z-index: 2;
+            display: grid;
+            place-items: center;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            background: rgba(23, 26, 33, 0.75);
+            color: #fff;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.15s ease, background 0.15s ease;
+        }
+        .tile:hover .menu-toggle, .tile:focus-within .menu-toggle, .tile.menu-open .menu-toggle { opacity: 1; }
+        .menu-toggle:hover, .tile.menu-open .menu-toggle { background: var(--accent); }
+        .menu-toggle .icon { fill: currentColor; stroke: none; }
+        @media (hover: none) { .menu-toggle { opacity: 1; } }
+
+        .menu {
+            position: absolute;
+            top: 44px;
+            right: 6px;
+            z-index: 3;
+            min-width: 190px;
+            padding: 4px 0;
+            background: var(--menu);
+            border-radius: 3px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+            transform-origin: top right;
+            animation: menu-in 0.12s ease-out;
+        }
+        .menu[hidden] { display: none; }
+        @keyframes menu-in { from { opacity: 0; transform: scale(0.95); } }
+        .menu form { margin: 0; }
+        .menu-item {
+            display: flex;
+            align-items: center;
+            gap: 0.7rem;
+            width: 100%;
+            padding: 0.55rem 0.9rem;
+            border: 0;
+            background: none;
+            color: var(--menu-hover);
+            font: inherit;
+            font-size: 0.9rem;
+            text-align: left;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .menu-item:hover, .menu-item:focus-visible {
+            background: var(--menu-hover);
+            color: var(--bg-dark);
+            outline: none;
+        }
+        .menu-item .icon { color: var(--accent); }
+        .menu-item:hover .icon, .menu-item:focus-visible .icon { color: inherit; }
+        .menu-item .external { width: 14px; height: 14px; margin-left: auto; opacity: 0.7; }
+
+        /* ---- Launch feedback ---- */
+        .play-btn .spinner {
+            display: none;
+            width: 30px;
+            height: 30px;
+            border: 3px solid rgba(255, 255, 255, 0.35);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        .launch-label { display: none; color: #a4d007; font-weight: 700; }
+        .tile.launching .play { opacity: 1; }
+        .tile.launching .play-btn { cursor: progress; }
+        .tile.launching .play-btn { animation: launch-pulse 1.2s ease-out infinite; }
+        .tile.launching .play-btn svg { display: none; }
+        .tile.launching .play-btn .spinner { display: block; }
+        .tile.launching .launch-label { display: inline; }
+        .tile.launching { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6), 0 0 0 2px var(--green-1); }
+        @keyframes launch-pulse {
+            0% { box-shadow: 0 0 0 0 rgba(117, 176, 34, 0.7); }
+            100% { box-shadow: 0 0 0 22px rgba(117, 176, 34, 0); }
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 24px;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+            width: min(420px, calc(100vw - 32px));
+            padding: 0.7rem;
+            overflow: hidden;
+            background: linear-gradient(135deg, #2a475e, #1b2838);
+            border-radius: 4px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(102, 192, 244, 0.25);
+            transform: translateX(-50%);
+            animation: toast-in 0.25s ease-out;
+        }
+        .toast[hidden] { display: none; }
+        .toast.leaving { animation: toast-out 0.25s ease-in forwards; }
+        @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 20px); } }
+        @keyframes toast-out { to { opacity: 0; transform: translate(-50%, 20px); } }
+        .toast-art { width: 120px; aspect-ratio: 460 / 215; object-fit: cover; border-radius: 2px; flex: none; }
+        .toast-art[hidden] { display: none; }
+        .toast-text { min-width: 0; }
+        .toast-title {
+            color: #a4d007;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .toast-name {
+            margin-top: 0.2rem;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .toast-bar {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            height: 3px;
+            width: 100%;
+            background: linear-gradient(to right, var(--green-1), var(--green-2));
+            transform-origin: left;
+        }
+        .toast.running .toast-bar { animation: toast-bar var(--launch-ms) linear forwards; }
+        @keyframes toast-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+        @media (prefers-reduced-motion: reduce) {
+            .tile.launching .play-btn, .toast, .toast.leaving { animation: none; }
+        }
+    </style>
+</head>
+<body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-dots" viewBox="0 0 24 24">
+            <circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/>
+        </symbol>
+        <symbol id="i-trophy" viewBox="0 0 24 24">
+            <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/>
+        </symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24">
+            <path d="M3 3l18 18M10.6 6.1A9.9 9.9 0 0 1 12 6c5 0 9 4.5 10 6-.4.6-1.3 1.8-2.6 3M6.6 7.6C4.6 8.9 3.1 10.8 2 12c1 1.5 5 6 10 6 1.6 0 3.1-.5 4.4-1.2M9.9 10a3 3 0 0 0 4.1 4.1"/>
+        </symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24">
+            <path d="M2 12c1-1.5 5-6 10-6s9 4.5 10 6c-1 1.5-5 6-10 6S3 13.5 2 12z"/><circle cx="12" cy="12" r="3"/>
+        </symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24">
+            <path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/>
+        </symbol>
+        <symbol id="i-back" viewBox="0 0 24 24">
+            <path d="M19 12H5M12 19l-7-7 7-7"/>
+        </symbol>
+        <symbol id="i-external" viewBox="0 0 24 24">
+            <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>
+        </symbol>
+        <symbol id="i-search" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 24 24">
+            <path d="M18 6L6 18M6 6l12 12"/>
+        </symbol>
+    </svg>
+
+    <header class="topbar">
+        {% set scan_status = "Scanning…" if scanning else ("Last scan: " ~ (last_scan | local_datetime)) if last_scan else "Not scanned yet" %}
+        <div class="brand" tabindex="0" data-tooltip="{{ scan_status }}" aria-label="Steamerizer. {{ scan_status }}">STEAMERIZER</div>
+        <div class="search" role="search">
+            <svg class="icon"><use href="#i-search"/></svg>
+            <input id="search" type="search" placeholder="Ctrl-F to search"
+                   aria-label="Search games" autocomplete="off" spellcheck="false">
+            <kbd title="Press / or Ctrl+F to search">/</kbd>
+            <button class="search-clear" type="button" aria-label="Clear search" hidden>
+                <svg class="icon"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <div class="spacer"></div>
+        {% if show_hidden %}
+        <a class="bar-btn" href="{{ url_for('index') }}">
+            <svg class="icon"><use href="#i-back"/></svg>Library
+        </a>
+        {% else %}
+        <a class="bar-btn icon-only" id="hidden-link" href="{{ url_for('index', hidden=1) }}"
+           data-count="{{ hidden_count }}" title="Hidden games ({{ hidden_count }})"
+           aria-label="Hidden games ({{ hidden_count }})">
+            <svg class="icon"><use href="#i-eye-off"/></svg>
+        </a>
+        {% endif %}
+        <form method="post" action="{{ url_for('rescan') }}">
+            {% set rescan_label = "Scanning…" if scanning else "Rescan library" %}
+            <button class="bar-btn icon-only" type="submit" title="{{ rescan_label }}" aria-label="{{ rescan_label }}"
+                    {% if scanning %}disabled{% endif %}>
+                <svg class="icon"><use href="#i-refresh"/></svg>
+            </button>
+        </form>
+    </header>
+
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+    {% if games %}
+    <main class="grid">
+        {% for game in games %}
+        <article class="tile" data-name="{{ game.name }}">
+            <div class="art">
+                {% if game.image %}
+                <img src="{{ url_for('image', filename=game.image) }}" alt="{{ game.name }}" loading="lazy">
+                {% else %}
+                <div class="placeholder">{{ game.name }}</div>
+                {% endif %}
+                <div class="play">
+                    <a class="play-btn" href="steam://run/{{ game.appid }}" aria-label="Play {{ game.name }}" title="Play {{ game.name }}">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l15 8-15 8z"/></svg>
+                        <span class="spinner" aria-hidden="true"></span>
+                    </a>
+                    <span class="play-name"><span class="launch-label">Launching… </span>{{ game.name }}</span>
+                </div>
+            </div>
+
+            <button class="menu-toggle" type="button" aria-haspopup="menu" aria-expanded="false"
+                    aria-label="More options for {{ game.name }}" title="More options">
+                <svg class="icon"><use href="#i-dots"/></svg>
+            </button>
+            <div class="menu" role="menu" hidden>
+                <a class="menu-item" role="menuitem" target="_blank" rel="noopener"
+                   href="https://steamcommunity.com/my/stats/{{ game.appid }}/achievements">
+                    <svg class="icon"><use href="#i-trophy"/></svg>Achievements
+                    <svg class="icon external" aria-label="opens in a new tab"><use href="#i-external"/></svg>
+                </a>
+                {% if show_hidden %}
+                <form method="post" action="{{ url_for('unhide_game', appid=game.appid) }}" data-remove>
+                    <button class="menu-item" role="menuitem" type="submit">
+                        <svg class="icon"><use href="#i-eye"/></svg>Unhide
+                    </button>
+                </form>
+                {% else %}
+                <form method="post" action="{{ url_for('hide_game', appid=game.appid) }}" data-remove>
+                    <button class="menu-item" role="menuitem" type="submit">
+                        <svg class="icon"><use href="#i-eye-off"/></svg>Hide
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </main>
+    {% endif %}
+    <p class="empty" id="empty" {% if games %}hidden{% endif %}>
+        {% if show_hidden %}No hidden games.{% elif scanning %}Scanning your Steam library…{% else %}No installed games found.{% endif %}
+    </p>
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+        <img class="toast-art" alt="">
+        <div class="toast-text">
+            <div class="toast-title">Launching</div>
+            <div class="toast-name"></div>
+        </div>
+        <div class="toast-bar"></div>
+    </div>
+
+    <p class="empty" id="no-results" hidden>No games match “<span id="no-results-query"></span>”.</p>
+
+    <script>
+        const openTile = () => document.querySelector(".tile.menu-open");
+
+        function setMenu(tile, open) {
+            tile.classList.toggle("menu-open", open);
+            tile.querySelector(".menu").hidden = !open;
+            tile.querySelector(".menu-toggle").setAttribute("aria-expanded", open);
+            if (open) tile.querySelector(".menu-item").focus();
+        }
+
+        document.addEventListener("click", (e) => {
+            const toggle = e.target.closest(".menu-toggle");
+            const current = openTile();
+            if (toggle) {
+                const tile = toggle.closest(".tile");
+                if (current && current !== tile) setMenu(current, false);
+                setMenu(tile, !tile.classList.contains("menu-open"));
+            } else if (current && (!e.target.closest(".menu") || e.target.closest("a.menu-item"))) {
+                setMenu(current, false);
+            }
+        });
+
+        document.addEventListener("keydown", (e) => {
+            const current = openTile();
+            if (!current) return;
+            if (e.key === "Escape") {
+                setMenu(current, false);
+                current.querySelector(".menu-toggle").focus();
+            } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                const items = [...current.querySelectorAll(".menu-item")];
+                const i = items.indexOf(document.activeElement);
+                const next = (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+                items[next].focus();
+                e.preventDefault();
+            }
+        });
+
+        // Hide / unhide without reloading the page; the plain form POST still works without JS.
+        document.addEventListener("submit", async (e) => {
+            const form = e.target.closest("form[data-remove]");
+            if (!form) return;
+            e.preventDefault();
+            const response = await fetch(form.action, { method: "POST", headers: { "X-Requested-With": "fetch" } });
+            if (!response.ok) return form.submit();
+
+            const tile = form.closest(".tile");
+            tile.classList.add("removing");
+            setTimeout(() => {
+                tile.remove();
+                applySearch();
+            }, 200);
+            const hiddenLink = document.getElementById("hidden-link");
+            if (hiddenLink) {
+                hiddenLink.dataset.count = Number(hiddenLink.dataset.count) + 1;
+                const label = `Hidden games (${hiddenLink.dataset.count})`;
+                hiddenLink.title = label;
+                hiddenLink.setAttribute("aria-label", label);
+            }
+        });
+
+        // ---- Launch feedback ----
+        const LAUNCH_MS = 6000;
+        const toast = document.getElementById("toast");
+        let toastTimer;
+
+        function showToast(tile) {
+            const img = tile.querySelector(".art img");
+            const art = toast.querySelector(".toast-art");
+            art.hidden = !img;
+            if (img) art.src = img.src;
+            toast.querySelector(".toast-name").textContent = tile.dataset.name;
+            toast.style.setProperty("--launch-ms", `${LAUNCH_MS}ms`);
+
+            clearTimeout(toastTimer);
+            toast.hidden = false;
+            toast.classList.remove("leaving", "running");
+            void toast.offsetWidth;  // restart the animations
+            toast.classList.add("running");
+            toastTimer = setTimeout(() => {
+                toast.classList.add("leaving");
+                toastTimer = setTimeout(() => { toast.hidden = true; }, 250);
+            }, LAUNCH_MS);
+        }
+
+        // Ignore a click that only brought the browser window to the front.
+        const FOCUS_GRACE_MS = 500;
+        let windowFocusedAt = document.hasFocus() ? 0 : Infinity;
+        window.addEventListener("focus", () => { windowFocusedAt = performance.now(); });
+        window.addEventListener("blur", () => { windowFocusedAt = Infinity; });
+
+        document.addEventListener("click", (e) => {
+            const play = e.target.closest("a.play-btn");
+            if (!play) return;
+            const tile = play.closest(".tile");
+            // e.detail is 0 for keyboard activation (Enter), which is always deliberate.
+            const sinceFocus = performance.now() - windowFocusedAt;
+            if (e.detail > 0 && (!document.hasFocus() || sinceFocus < FOCUS_GRACE_MS)) {
+                e.preventDefault();
+                return;
+            }
+            if (tile.classList.contains("launching")) {
+                e.preventDefault();  // already starting: don't launch it twice
+                return;
+            }
+            tile.classList.add("launching");
+            showToast(tile);
+            setTimeout(() => tile.classList.remove("launching"), LAUNCH_MS);
+        });
+
+        // ---- Search ----
+        const search = document.getElementById("search");
+        const searchBox = search.closest(".search");
+        const clearButton = searchBox.querySelector(".search-clear");
+        const STORAGE_KEY = "steamerizer-search";
+
+        // Lower-case and strip accents and symbols like ™ and ®, so "pokemon" finds "Pokémon".
+        const normalize = (text) => text.replace(/[™®©]/g, "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+        document.querySelectorAll(".tile").forEach((tile) => { tile.dataset.search = normalize(tile.dataset.name); });
+
+        function applySearch() {
+            const query = search.value.trim();
+            const words = normalize(query).split(/\s+/).filter(Boolean);
+            const tiles = [...document.querySelectorAll(".tile")];
+            let visible = 0;
+            for (const tile of tiles) {
+                const match = words.every((word) => tile.dataset.search.includes(word));
+                tile.hidden = !match;
+                if (match) visible++;
+            }
+
+            searchBox.classList.toggle("has-query", query !== "");
+            clearButton.hidden = query === "";
+            document.getElementById("empty").hidden = tiles.length > 0;
+            document.getElementById("no-results").hidden = tiles.length === 0 || visible > 0;
+            document.getElementById("no-results-query").textContent = query;
+            sessionStorage.setItem(STORAGE_KEY, search.value);
+        }
+
+        search.value = sessionStorage.getItem(STORAGE_KEY) || "";
+        applySearch();
+        search.addEventListener("input", applySearch);
+
+        clearButton.addEventListener("click", () => {
+            search.value = "";
+            applySearch();
+            search.focus();
+        });
+
+        document.addEventListener("keydown", (e) => {
+            const typing = e.target.closest("input, textarea, select");
+            const ctrlF = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f";
+            if (ctrlF && document.activeElement === search) {
+                // Already in the search box: let Ctrl+F open the browser's own find bar.
+            } else if (ctrlF || (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+                e.preventDefault();
+                search.focus();
+                search.select();
+            } else if (e.key === "Escape" && e.target === search) {
+                if (search.value) {
+                    search.value = "";
+                    applySearch();
+                } else {
+                    search.blur();
+                }
+            }
+        });
+
+        // While a scan runs, reload every few seconds to pick up new games, but not mid-search.
+        {% if scanning %}
+        setInterval(() => {
+            if (document.activeElement !== search && !openTile() && !document.querySelector(".tile.launching")) {
+                location.reload();
+            }
+        }, 3000);
+        {% endif %}
+    </script>
+</body>
+</html>
