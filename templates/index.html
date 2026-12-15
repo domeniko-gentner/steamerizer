@@ -50,17 +50,26 @@
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
         }
         .brand {
-            position: relative;
             font-weight: 700;
             letter-spacing: 0.12em;
-            cursor: default;
+            color: var(--text);
+            text-decoration: none;
             outline: none;
+            border-radius: 2px;
+            transition: color 0.15s ease;
         }
-        .brand::after {
+        .brand:hover { color: #fff; }
+        .brand:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+
+        /* Steam-style tooltip, shown below and right-aligned to its element */
+        /* Every tooltip on the page uses this; no browser title= tooltips. */
+        :where([data-tooltip]) { position: relative; }  /* zero specificity: absolute positioning still wins */
+        [data-tooltip]::after {
             content: attr(data-tooltip);
             position: absolute;
             top: calc(100% + 10px);
-            left: 0;
+            right: 0;
+            z-index: 1;
             padding: 0.4rem 0.65rem;
             background: linear-gradient(#e3eaef, #c7d5e0);
             color: #1b2838;
@@ -69,13 +78,23 @@
             font-size: 0.8rem;
             font-weight: 400;
             letter-spacing: normal;
-            white-space: nowrap;
+            line-height: 1.5;
+            text-align: left;
+            white-space: pre;
             pointer-events: none;
             opacity: 0;
             transform: translateY(-4px);
             transition: opacity 0.12s ease, transform 0.12s ease;
         }
-        .brand:hover::after, .brand:focus-visible::after { opacity: 1; transform: none; }
+        [data-tooltip]:hover::after,
+        [data-tooltip]:focus-visible::after,
+        [data-tooltip]:has(:focus-visible)::after { opacity: 1; transform: none; }
+        /* Centred under its element instead of right-aligned */
+        [data-tooltip-align="center"]::after { right: auto; left: 50%; transform: translate(-50%, -4px); }
+        [data-tooltip-align="center"]:hover::after,
+        [data-tooltip-align="center"]:focus-visible::after { transform: translate(-50%, 0); }
+        /* Not while the menu it belongs to is open */
+        .tile.menu-open .menu-toggle::after { display: none; }
         .spacer { flex: 1; }
 
         /* ---- Search ---- */
@@ -424,13 +443,14 @@
     </svg>
 
     <header class="topbar">
-        {% set scan_status = "Scanning…" if scanning else ("Last scan: " ~ (last_scan | local_datetime)) if last_scan else "Not scanned yet" %}
-        <div class="brand" tabindex="0" data-tooltip="{{ scan_status }}" aria-label="Steamerizer. {{ scan_status }}">STEAMERIZER</div>
+        {# Reloads the current view, like F5. #}
+        <a class="brand" href="{{ url_for('index', hidden=1 if show_hidden else None) }}"
+           onclick="event.preventDefault(); location.reload();">STEAMERIZER</a>
         <div class="search" role="search">
             <svg class="icon"><use href="#i-search"/></svg>
             <input id="search" type="search" placeholder="Ctrl-F to search"
                    aria-label="Search games" autocomplete="off" spellcheck="false">
-            <kbd title="Press / or Ctrl+F to search">/</kbd>
+            <kbd>/</kbd>
             <button class="search-clear" type="button" aria-label="Clear search" hidden>
                 <svg class="icon"><use href="#i-close"/></svg>
             </button>
@@ -442,14 +462,17 @@
         </a>
         {% else %}
         <a class="bar-btn icon-only" id="hidden-link" href="{{ url_for('index', hidden=1) }}"
-           data-count="{{ hidden_count }}" title="Hidden games ({{ hidden_count }})"
+           data-count="{{ hidden_count }}" data-tooltip="Hidden games ({{ hidden_count }})"
            aria-label="Hidden games ({{ hidden_count }})">
             <svg class="icon"><use href="#i-eye-off"/></svg>
         </a>
         {% endif %}
-        <form method="post" action="{{ url_for('rescan') }}">
-            {% set rescan_label = "Scanning…" if scanning else "Rescan library" %}
-            <button class="bar-btn icon-only" type="submit" title="{{ rescan_label }}" aria-label="{{ rescan_label }}"
+        {% set scan_status = "Scanning…" if scanning
+                             else ("Rescan library\nLast scan: " ~ (last_scan | local_datetime)) if last_scan
+                             else "Rescan library\nNot scanned yet" %}
+        {# The tooltip sits on the form: a disabled button (during a scan) gets no hover in some browsers. #}
+        <form method="post" action="{{ url_for('rescan') }}" data-tooltip="{{ scan_status }}">
+            <button class="bar-btn icon-only" type="submit" aria-label="{{ scan_status | replace('\n', '. ') }}"
                     {% if scanning %}disabled{% endif %}>
                 <svg class="icon"><use href="#i-refresh"/></svg>
             </button>
@@ -469,7 +492,8 @@
                 <div class="placeholder">{{ game.name }}</div>
                 {% endif %}
                 <div class="play">
-                    <a class="play-btn" href="steam://run/{{ game.appid }}" aria-label="Play {{ game.name }}" title="Play {{ game.name }}">
+                    <a class="play-btn" href="steam://run/{{ game.appid }}" aria-label="Play {{ game.name }}"
+                       data-tooltip="Play" data-tooltip-align="center">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l15 8-15 8z"/></svg>
                         <span class="spinner" aria-hidden="true"></span>
                     </a>
@@ -478,7 +502,7 @@
             </div>
 
             <button class="menu-toggle" type="button" aria-haspopup="menu" aria-expanded="false"
-                    aria-label="More options for {{ game.name }}" title="More options">
+                    aria-label="More options for {{ game.name }}" data-tooltip="More options">
                 <svg class="icon"><use href="#i-dots"/></svg>
             </button>
             <div class="menu" role="menu" hidden>
@@ -574,7 +598,7 @@
             if (hiddenLink) {
                 hiddenLink.dataset.count = Number(hiddenLink.dataset.count) + 1;
                 const label = `Hidden games (${hiddenLink.dataset.count})`;
-                hiddenLink.title = label;
+                hiddenLink.dataset.tooltip = label;
                 hiddenLink.setAttribute("aria-label", label);
             }
         });
