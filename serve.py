@@ -1,104 +1,34 @@
-"""Run Steamerizer with waitress, controlled from a system tray icon.
+"""Run Steamerizer with waitress.
 
-    pythonw serve.py     no console window (for everyday use / autostart)
-    python serve.py      same, but also logs to the console
+A plain foreground server, meant to run as a systemd user service (see
+steamerizer.service). It logs to stderr, which systemd puts in the journal.
 
 The server only listens on 127.0.0.1, so nothing else on the network can reach it.
-Logs go to data/steamerizer.log.
 """
 
 import logging
 import os
-import socket
+import signal
 import sys
-import threading
-import webbrowser
-from logging.handlers import RotatingFileHandler
 
-import pystray
-from PIL import Image, ImageDraw
 from waitress.server import create_server
 
-import local_scanner
+from app import app, startup_scan  # also sets up logging
 
 HOST = "127.0.0.1"
-PORT = int(os.environ.get("STEAMERIZER_PORT", "5001"))  # 5000 is left to the Flask dev server
-URL = f"http://{HOST}:{PORT}/"
+PORT = int(os.environ.get("STEAMERIZER_PORT", "1337"))  # 5000 is left to the Flask dev server
 
-
-def setup_logging() -> None:
-    local_scanner.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    handlers = [RotatingFileHandler(local_scanner.DATA_DIR / "steamerizer.log",
-                                    maxBytes=1_000_000, backupCount=2, encoding="utf-8")]
-    if sys.stderr:  # pythonw has no console
-        handlers.append(logging.StreamHandler())
-    logging.basicConfig(level=logging.INFO, handlers=handlers,
-                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-
-
-def port_in_use() -> bool:
-    try:
-        with socket.create_connection((HOST, PORT), timeout=1):
-            return True
-    except OSError:
-        return False
-
-
-def load_icon() -> Image.Image:
-    """Steam's tray icon, or a plain Steam-blue circle if it can't be found."""
-    path = local_scanner.steam_icon_path()
-    if path:
-        try:
-            with Image.open(path) as icon:
-                return icon.convert("RGBA")
-        except OSError:
-            logging.getLogger(__name__).warning("Could not load %s", path)
-    image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    ImageDraw.Draw(image).ellipse((4, 4, 60, 60), fill=(102, 192, 244, 255))
-    return image
+log = logging.getLogger("steamerizer")
 
 
 def main() -> None:
-    setup_logging()
-    log = logging.getLogger("steamerizer")
-
-    from app import app, start_scan, startup_scan  # after logging is set up
-
-    # On Windows a second server can bind a port that is already in use, so check first.
-    # If something answers, it is most likely Steamerizer already running: just open it.
-    if port_in_use():
-        log.info("Port %s is in use; opening the running instance", PORT)
-        webbrowser.open(URL)
-        return
+    signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(0))
     server = create_server(app, host=HOST, port=PORT, threads=4)
-
-    threading.Thread(target=server.run, name="waitress", daemon=True).start()
-    log.info("Serving on %s", URL)
+    # Browsers and systemd resolve every *.localhost name to this machine.
+    log.info("Serving on http://steamerizer.localhost:%s/", PORT)
     startup_scan()  # right away, not only when the page is first opened
-
-    def open_page(icon, item):
-        webbrowser.open(URL)
-
-    def rescan(icon, item):
-        start_scan()
-
-    def quit_app(icon, item):
-        log.info("Shutting down")
-        icon.stop()
-        server.close()
-
-    icon = pystray.Icon(
-        "steamerizer",
-        load_icon(),
-        f"Steamerizer – {URL}",
-        menu=pystray.Menu(
-            pystray.MenuItem("Open Steamerizer", open_page, default=True),
-            pystray.MenuItem("Rescan", rescan),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Quit", quit_app),
-        ),
-    )
-    icon.run()
+    server.run()  # returns on SystemExit (SIGTERM) and KeyboardInterrupt
+    log.info("Shutting down")
 
 
 if __name__ == "__main__":

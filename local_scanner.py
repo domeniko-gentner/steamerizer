@@ -1,7 +1,7 @@
 """Scans the local Steam installation for installed games.
 
 The Steam directory is treated as strictly read-only: this module only ever
-opens files there for reading (and reads the registry with read access).
+opens files there for reading.
 Everything it collects goes into DATA_DIR, and every write is checked by
 _writable_path() to make sure it lands inside DATA_DIR.
 """
@@ -21,7 +21,7 @@ import steam_api
 log = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
+DATA_DIR = Path(os.environ.get("STEAMERIZER_DATA") or BASE_DIR / "data")
 IMAGE_DIR = DATA_DIR / "images"
 DB_PATH = DATA_DIR / "steamerizer.db"
 
@@ -51,33 +51,15 @@ class SteamNotFoundError(RuntimeError):
 # --------------------------------------------------------------------------- #
 
 def find_steam_path() -> Path:
-    """Locate the Steam directory: STEAM_PATH env var, then the registry, then defaults."""
+    """Locate the Steam directory: STEAM_PATH env var, then the usual places."""
     env = os.environ.get("STEAM_PATH")
     if env and Path(env).is_dir():
         return Path(env)
 
-    try:
-        import winreg
-    except ImportError:
-        winreg = None
-    if winreg:
-        keys = (
-            (winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
-            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
-        )
-        for hive, subkey, value in keys:
-            try:
-                with winreg.OpenKey(hive, subkey, 0, winreg.KEY_READ) as key:
-                    path = Path(winreg.QueryValueEx(key, value)[0])
-            except OSError:
-                continue
-            if path.is_dir():
-                return path
-
     for path in (
-        Path(r"C:\Program Files (x86)\Steam"),
         Path.home() / ".steam" / "steam",
         Path.home() / ".local" / "share" / "Steam",
+        Path.home() / ".var" / "app" / "com.valvesoftware.Steam" / ".local" / "share" / "Steam",  # Flatpak
     ):
         if path.is_dir():
             return path
@@ -120,7 +102,8 @@ def _read_vdf(path: Path) -> dict:
 
 
 def _norm(path) -> str:
-    return os.path.normcase(os.path.abspath(str(path)))
+    # realpath, because ~/.steam/steam is a symlink to the folder Steam lists as a library
+    return os.path.realpath(path)
 
 
 def library_folders(steam: Path) -> list[Path]:
@@ -133,7 +116,7 @@ def library_folders(steam: Path) -> list[Path]:
     for key, entry in data.get("libraryfolders", {}).items():
         if not key.isdigit():
             continue
-        path = entry.get("path") if isinstance(entry, dict) else entry  # old format: "1" "D:\\Lib"
+        path = entry.get("path") if isinstance(entry, dict) else entry  # old format: "1" "/path/to/lib"
         if path:
             libraries.append(Path(path))
 

@@ -1,0 +1,18 @@
+[Unit]
+Description=Steamerizer, a web page of your installed Steam games
+Documentation=file:///opt/steamerizer/README.md
+
+[Service]
+ExecStart=/opt/steamerizer/.venv/bin/python /opt/steamerizer/serve.py
+Environment=STEAMERIZER_DATA=%S/steamerizer
+StateDirectory=steamerizer
+Restart=on-failure
+
+# Everything except the state directory is read-only, including the Steam folder.
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
