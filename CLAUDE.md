@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Steamerizer is a small local web app (Flask + waitress, Python 3.15, uv) that shows the installed Steam games as a grid of banners with play buttons. It is Linux only; Windows support was dropped on purpose. See `README.md` for features, configuration and the file overview.
+Steamerizer is a small local web app (Flask + waitress, Python 3.15, uv) that shows the installed Steam games as a grid of banners with play buttons. It is Linux only; Windows support was dropped on purpose. See `README.md` for features, installation and settings.
 
 ## Commands
 
@@ -39,4 +39,4 @@ The installed service at <http://steamerizer.localhost:1337> runs a *copy* of th
 - `install.sh` lists the files it copies by name. Add new modules, templates or static files there, or the installed service won't have them.
 - Under systemd everything outside the state directory (`~/.local/state/steamerizer`, passed in as `STEAMERIZER_DATA`) is read-only, except a private `/tmp`. Code that writes elsewhere works in development and fails once installed.
 - The port (1337) appears in `serve.py`, `install.sh` and `README.md`. Change them together.
-- When behaviour changes, update `README.md`; it documents the behaviour in detail.
+- `README.md` is a short guide for users. Update it when installation, settings or visible features change, and keep it short.
