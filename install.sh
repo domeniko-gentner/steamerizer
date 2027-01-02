@@ -17,7 +17,7 @@ if [ ! -d "$target" ] || [ ! -w "$target" ]; then
 fi
 
 mkdir -p "$target/templates" "$units"
-install -m 644 app.py local_format.py local_scanner.py serve.py steam_api.py \
+install -m 644 achievements.py app.py local_format.py local_scanner.py serve.py steam_api.py \
     pyproject.toml uv.lock README.md LICENSE "$target/"
 install -m 644 templates/index.html "$target/templates/"
 uv sync --project "$target" --frozen --no-dev --compile-bytecode

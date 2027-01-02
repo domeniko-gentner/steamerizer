@@ -13,6 +13,7 @@ A small local web app that shows every Steam game installed on your PC as a grid
 - **Per-game menu.** The ⋮ menu on each tile has:
   - **Achievements**: opens your achievements for the game on the Steam Community website in a new tab. You need to be logged in to steamcommunity.com in that browser.
   - **Hide**: removes the game from the grid. Hidden games are listed under **Hidden** in the top bar, where you can unhide them.
+- **Recent achievements.** A bar at the bottom of the page shows the icons of the last 10 achievements you unlocked (5 in a narrow window), newest first. Hover over one for the game, the achievement and its description; click it to open that game's achievements on the Steam Community website. They come from Steam's local stats files and are refreshed on every page load, every minute while the page is visible, and when it becomes visible again, such as when the widget's popup opens. Uninstalled games are included, hidden games are not. If several Steam accounts are used on the PC, the one that played last is shown.
 - **Runs in the background.** As a systemd user service that starts when you log in.
 
 ### Your Steam folder is never changed
@@ -22,7 +23,7 @@ Steamerizer only ever *reads* from the Steam folder. All writes go through a sin
 | Path | Contents |
 |---|---|
 | `steamerizer.db` | SQLite database of games, including uninstalled and hidden flags |
-| `images/` | Copies of the banner images |
+| `images/` | Copies of the banner images, and achievement icons missing from Steam's cache |
 
 To start over from scratch, stop Steamerizer and delete that folder.
 
@@ -99,9 +100,10 @@ In `templates/index.html`, `LAUNCH_MS` sets how long the launch feedback stays v
 | `install.sh`, `steamerizer.service` | Installs to `/opt/steamerizer` and runs it as a systemd user service |
 | `app.py` | Flask app: the page, hide/unhide, rescan, images and favicon |
 | `local_scanner.py` | Reads the Steam folder (read-only) and stores the results in `data/` |
+| `achievements.py` | Reads recent achievements from Steam's binary stats files (read-only) |
 | `local_format.py` | Dates in your own region's format |
 | `steam_api.py` | Steam Store API calls, used for missing banner images |
-| `templates/index.html` | The page: grid, search, play overlay with launch feedback, and ⋮ menu |
+| `templates/index.html` | The page: grid, search, play overlay with launch feedback, ⋮ menu, and achievements bar |
 
 ## Troubleshooting
 

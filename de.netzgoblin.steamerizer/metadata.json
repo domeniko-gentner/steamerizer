@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Email": "domeniko@netzgoblin.de",
+                "Name": "Domeniko Gentner"
+            }
+        ],
+        "Category": "Internet",
+        "Description": "Installed Steam Games List",
+        "Icon": "steam",
+        "Id": "de.netzgoblin.steamerizer",
+        "Name": "steamerizer",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -3,6 +3,7 @@ import threading
 
 from flask import Flask, abort, redirect, render_template, request, send_file, send_from_directory, url_for
 
+import achievements
 import local_scanner
 from local_format import local_datetime
 
@@ -53,9 +54,15 @@ def index():
         local_scanner.refresh_last_played()  # cheap; keeps the sort order current between scans
     except Exception:
         log.exception("Could not refresh last played times")
+    try:
+        recent = achievements.recent_achievements()
+    except Exception:
+        log.exception("Could not read recent achievements")
+        recent = []
     return render_template(
         "index.html",
         games=local_scanner.installed_games(hidden=show_hidden),
+        achievements=recent,
         show_hidden=show_hidden,
         hidden_count=local_scanner.hidden_count(),
         last_scan=local_scanner.get_meta("last_scan"),
@@ -93,6 +100,16 @@ def favicon():
     if icon is None:
         abort(404)
     return send_file(icon, mimetype="image/x-icon", max_age=86400)
+
+
+@app.route("/achievement-icons/<int:appid>/<icon>")
+def achievement_icon(appid, icon):
+    path = achievements.icon_path(appid, icon)
+    if path is None:
+        abort(404)
+    # Steam's cached files have no extension, so take the type from the requested name.
+    mimetype = "image/png" if icon.endswith(".png") else "image/jpeg"
+    return send_file(path, mimetype=mimetype, max_age=86400)
 
 
 @app.route("/images/<path:filename>")

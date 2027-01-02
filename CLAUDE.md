@@ -28,6 +28,7 @@ The installed service at <http://steamerizer.localhost:1337> runs a *copy* of th
 - `serve.py` is the production entry point and runs waitress in the foreground until SIGTERM. `app.py` holds the routes and is also the dev entry point.
 - `local_scanner.scan()` runs in a background thread, at startup and on Rescan. It reads the library folders and app manifests, updates SQLite, then fetches banners: Steam's local cache first, the Store API (`steam_api.py`) only if that has none.
 - `refresh_last_played()` rereads the manifests on every page load to keep the sort order current, so it has to stay fast.
+- `achievements.py` parses Steam's binary stats files on every page load, so it has to stay fast too; the large schema files are cached until they change. Icons come from Steam's cache first, then Steam's image server.
 - Games are marked uninstalled only if their library was reachable during the scan. Games on an unplugged drive must stay listed.
 - Schema changes go in `connect()` as an `ALTER TABLE` after a column check, as for `hidden`. Existing databases have to keep working.
 - `templates/index.html` is the whole frontend: CSS, icons and plain JavaScript in one file, with no build step.
